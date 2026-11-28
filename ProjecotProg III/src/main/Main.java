@@ -9,7 +9,10 @@ import db.GestorBD;
 import domain.DatosPrueba;
 import domain.Usuario;
 import gui.VentanaLogin;
-
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import java.util.concurrent.ExecutionException;
+import gui.VentanaCarga;
 public class Main {
 
 	// Ruta del fichero de la base de datos (relativa a la carpeta del proyecto).
@@ -17,9 +20,24 @@ public class Main {
 	private static final String RUTA_BD = "resources/db/banco.db";
 
 	public static void main(String[] args) {
-		List<Usuario> usuarios; // Aquí estarán los usuarios con los que trabaja el programa
 
-		try {
+	    // Ejecutamos la interfaz gráfica en el hilo de Swing (EDT).
+	    SwingUtilities.invokeLater(() -> {
+
+	        // Creamos y mostramos la ventana de carga.
+	        VentanaCarga ventanaCarga = new VentanaCarga();
+	        ventanaCarga.setVisible(true);
+
+	        // Creamos un hilo secundario para cargar la base de datos
+	        // sin bloquear la interfaz gráfica.
+	        SwingWorker<List<Usuario>, Void> hiloCarga =
+	                new SwingWorker<List<Usuario>, Void>() {
+
+	            // Método que se ejecuta en segundo plano.
+	            @Override
+	            protected List<Usuario> doInBackground() throws SQLException {
+
+	                List<Usuario> usuarios;
 			GestorBD.conectar(RUTA_BD); // Carga el driver y abre la conexión con el fichero de la base de datos
 			GestorBD.crearTablas();     // Crea las tablas si todavía no existen (primer arranque)
 			usuarios = GestorBD.cargarUsuarios(); // Lee de la base de datos los usuarios, sus cuentas y sus movimientos
@@ -30,20 +48,61 @@ public class Main {
 				usuarios = DatosPrueba.crearUsuarios();
 				GestorBD.guardarUsuarios(usuarios);
 			}
-		} catch (SQLException e) {
-			// Sin base de datos no podemos arrancar: mostramos el error en una ventana y terminamos.
-			e.printStackTrace();
-			JOptionPane.showMessageDialog(null, "No se ha podido abrir la base de datos:\n" + e.getMessage(),
-					"Error de base de datos", JOptionPane.ERROR_MESSAGE);
-			return;
-		}
+            // Devolvemos los usuarios cargados por el hilo secundario.
+            return usuarios;
+        }
 
-		// Al cerrar la aplicación (la X de cualquier ventana, System.exit...) Java ejecuta este hilo,
-		// que cierra la conexión con la base de datos de forma ordenada.
-		Runtime.getRuntime().addShutdownHook(new Thread(() -> GestorBD.desconectar()));
+        // Este método se ejecuta en el hilo de Swing
+        // cuando termina la carga de la base de datos.
+        @Override
+        protected void done() {
 
-		// Abrimos la ventana de login con los usuarios que hemos leído de la base de datos
-		// (o con los de prueba si era el primer arranque) y la hacemos visible para iniciar la aplicación.
-		new VentanaLogin(usuarios).setVisible(true);
-	}
+            try {
+
+                // Recuperamos los usuarios cargados.
+                List<Usuario> usuarios = get();
+
+                // Cerramos la conexión con la BD al salir del programa.
+                Runtime.getRuntime().addShutdownHook(
+                        new Thread(() -> GestorBD.desconectar()));
+
+                // Abrimos la ventana de login.
+                new VentanaLogin(usuarios).setVisible(true);
+
+            } catch (InterruptedException e) {
+
+                // Gestionamos una posible interrupción.
+                Thread.currentThread().interrupt();
+
+                JOptionPane.showMessageDialog(ventanaCarga,
+                        "Se ha interrumpido la carga.");
+
+                GestorBD.desconectar();
+
+            } catch (ExecutionException e) {
+
+                // Gestionamos los errores producidos en el hilo secundario.
+                e.getCause().printStackTrace();
+
+                JOptionPane.showMessageDialog(ventanaCarga,
+                        "No se ha podido abrir la base de datos:\n"
+                        + e.getCause().getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+
+                GestorBD.desconectar();
+
+            } finally {
+
+                // Cerramos la ventana de carga.
+                ventanaCarga.dispose();
+            }
+        }
+    };
+
+    // Iniciamos la tarea en segundo plano.
+    hiloCarga.execute();
+
+});
+}
 }
