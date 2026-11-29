@@ -61,6 +61,7 @@ public class VentanaPrincipal extends JFrame {
 			pestanas.addTab("Transferir", panelTransferencia);
 			panelHistorico = new PanelHistorico(usuario);
 			pestanas.addTab("Histórico", panelHistorico);
+			pestanas.addTab("Mis datos", new PanelDatosPersonales(usuario));
 		}
 
 		// Colocamos la cabecera en la parte superior y las pestañas en el centro.
