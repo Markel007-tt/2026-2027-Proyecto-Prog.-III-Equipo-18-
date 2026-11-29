@@ -47,8 +47,13 @@ public class VentanaPrincipal extends JFrame {
 		JTabbedPane pestanas = new JTabbedPane();
 
 		if (usuario.esAdmin()) {
-			// El administrador solo dispone, por ahora, de la pestaña de gestión de clientes.
-			pestanas.addTab("Gestión de clientes", new PanelAdmin(usuarios));
+
+		    // Pestaña de gestión de clientes.
+		    pestanas.addTab("Gestión de clientes", new PanelAdmin(usuarios));
+
+		    // Pestaña para simular operaciones bancarias concurrentes.
+		    pestanas.addTab("Simulador de cajeros", new PanelSimulador());
+
 		} else {
 			// Los clientes pueden consultar su resumen, transferir y ver su histórico.
 			pestanas.addTab("Resumen", crearPanelResumen());
