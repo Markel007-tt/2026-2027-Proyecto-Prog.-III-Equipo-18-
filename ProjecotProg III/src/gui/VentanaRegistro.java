@@ -5,6 +5,10 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -135,12 +139,58 @@ public class VentanaRegistro extends JDialog {
             return;
         }
 
+        // DNI: 8 números y una letra (no se comprueba que la letra sea la correcta).
+        if (!dni.matches("\\d{8}[A-Za-z]")) {
+            lblError.setText("El DNI debe tener 8 números y una letra");
+            return;
+        }
+        dni = dni.toUpperCase(); // Lo guardamos siempre en mayúsculas.
+
+        // Fecha de nacimiento: dd/mm/aaaa, real (no vale 31/02/2000) y no futura.
+        try {
+            DateTimeFormatter formato = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+            if (LocalDate.parse(fechaNac, formato).isAfter(LocalDate.now())) {
+                lblError.setText("La fecha de nacimiento no puede ser futura");
+                return;
+            }
+        } catch (DateTimeParseException e) {
+            lblError.setText("La fecha debe ser válida y tener el formato dd/mm/aaaa");
+            return;
+        }
+
+        // Email: algo, @, algo, punto, algo, sin espacios.
+        if (!email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            lblError.setText("El email no es válido");
+            return;
+        }
+
+        // Teléfono: 9 dígitos.
+        if (!telefono.matches("\\d{9}")) {
+            lblError.setText("El teléfono debe tener 9 números");
+            return;
+        }
+
+        // Código postal: 5 dígitos.
+        if (!cp.matches("\\d{5}")) {
+            lblError.setText("El código postal debe tener 5 números");
+            return;
+        }
+
         // Las dos contraseñas deben coincidir.
         if (!contrasena.equals(contrasena2)) {
             lblError.setText("Las contraseñas no coinciden");
 
             // Vacia el campo de contraseña para volver a completarlos
             txtContrasena.setText(""); 
+            txtContrasena2.setText("");
+            return;
+        }
+
+        // Requisitos de la contraseña: mínimo 5 caracteres, una mayúscula, una minúscula y un carácter especial.
+        if (contrasena.length() < 5 || !contrasena.matches(".*\\p{Lu}.*") || !contrasena.matches(".*\\p{Ll}.*")
+                || !contrasena.matches(".*[^\\p{L}\\p{N}].*")) {
+            lblError.setText("La contraseña debe cumplir: mínimo 5 caracteres, mayúscula, minúscula y carácter especial");
+            txtContrasena.setText("");
             txtContrasena2.setText("");
             return;
         }

@@ -5,9 +5,6 @@ import java.util.List;
 
 import db.GestorBD;
 
-// Operaciones que afectan a VARIAS cuentas o a todo el banco.
-// Una transferencia toca dos cuentas, por eso no puede ser un método de Cuenta:
-// vive aquí. Todos los métodos son static, así que no hace falta crear un objeto Banco.
 public class Banco {
 
 	// Busca en TODOS los usuarios la cuenta que tenga ese IBAN.
@@ -95,6 +92,45 @@ public class Banco {
 		}
 		return ResultadoTransferencia.OK;
 	}
+	// Ingresa dinero en una cuenta (lo usa el cajero).
+	public static synchronized ResultadoTransferencia depositar(Cuenta cuenta, double cantidad, String concepto) {
+
+		// Pasamos la cantidad a 2 decimales (céntimos), igual que en transferir()
+		cantidad = Math.round(cantidad * 100) / 100.0;
+
+		if (cantidad <= 0) {
+			return ResultadoTransferencia.CANTIDAD_INVALIDA;
+		}
+
+		cuenta.depositar(cantidad, concepto);
+
+		// Guardamos el saldo nuevo y el movimiento nuevo en la base de datos
+		if (!GestorBD.guardarOperacion(cuenta)) {
+			return ResultadoTransferencia.ERROR_BD;
+		}
+		return ResultadoTransferencia.OK;
+	}
+
+	// Retira dinero de una cuenta si su regla lo permite (corriente: hasta el descubierto; ahorro: hasta 0).
+	public static synchronized ResultadoTransferencia retirar(Cuenta cuenta, double cantidad, String concepto) {
+
+		cantidad = Math.round(cantidad * 100) / 100.0;
+
+		if (cantidad <= 0) {
+			return ResultadoTransferencia.CANTIDAD_INVALIDA;
+		}
+
+		// Cuenta.retirar() comprueba la regla de la cuenta y devuelve false si no se puede
+		if (!cuenta.retirar(cantidad, concepto)) {
+			return ResultadoTransferencia.SALDO_INSUFICIENTE;
+		}
+
+		if (!GestorBD.guardarOperacion(cuenta)) {
+			return ResultadoTransferencia.ERROR_BD;
+		}
+		return ResultadoTransferencia.OK;
+	}
+
 	// Genera un IBAN aleatorio con el formato "ES01-XXXX" comprobando que no exista ya.
 		public static String generarIbanNuevo(List<Usuario> usuarios) {
 			String iban;

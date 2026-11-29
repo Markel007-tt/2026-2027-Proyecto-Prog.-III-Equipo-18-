@@ -17,7 +17,7 @@ public class Main {
 
 	// Ruta del fichero de la base de datos (relativa a la carpeta del proyecto).
 	// Si el fichero no existe, se crea solo en el primer arranque.
-	private static final String RUTA_BD = "resources/db/banco.db";
+	public static final String RUTA_BD = "resources/db/banco.db";
 
 	public static void main(String[] args) {
 
